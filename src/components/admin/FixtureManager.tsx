@@ -76,6 +76,7 @@ export const FixtureManager: React.FC<Props> = ({
   const [isAddingMatch, setIsAddingMatch] = useState(false);
   const [manualCatId, setManualCatId] = useState(category.id);
   const [manualGroupId, setManualGroupId] = useState(category.groups[0]?.id || '');
+  const [newMatchCode, setNewMatchCode] = useState('');
   const [newTeamAId, setNewTeamAId] = useState('');
   const [newTeamBId, setNewTeamBId] = useState('');
   const [newCourt, setNewCourt] = useState(tournament?.courts?.[0] || 'Sân 1');
@@ -291,6 +292,14 @@ export const FixtureManager: React.FC<Props> = ({
     setEditingMatch(null);
   };
 
+  const getAutoManualMatchCode = (): string => {
+    if (!manualGroup) return '';
+    const matchNumber = manualGroup.matches.length + 1;
+    const catCode = manualCategory.getShortCode();
+    const groupShort = manualGroup.name.replace(/\s+/g, '').replace('Bảng', 'B');
+    return `${catCode}-${groupShort}-${matchNumber.toString().padStart(2, '0')}`;
+  };
+
   // Thêm trận đấu thủ công
   const handleCreateManualMatch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -305,13 +314,11 @@ export const FixtureManager: React.FC<Props> = ({
     const teamB = manualGroup.findTeam(newTeamBId);
     if (!teamA || !teamB) return;
 
-    const matchNumber = manualGroup.matches.length + 1;
-    const catCode = manualCategory.getShortCode();
-    const groupShort = manualGroup.name.replace(/\s+/g, '').replace('Bảng', 'B');
+    const finalMatchCode = newMatchCode.trim() || getAutoManualMatchCode();
 
     const newMatch = new Match(
       `match_${manualGroup.id}_manual_${Date.now()}`,
-      `${catCode}-${groupShort}-${matchNumber.toString().padStart(2, '0')}`,
+      finalMatchCode,
       manualCategory.id,
       'GROUP',
       `Vòng bảng - ${manualGroup.name}`,
@@ -330,6 +337,7 @@ export const FixtureManager: React.FC<Props> = ({
     manualGroup.matches.push(newMatch);
     await saveTournament(tournament);
     setIsAddingMatch(false);
+    setNewMatchCode('');
     setNewTeamAId('');
     setNewTeamBId('');
   };
@@ -557,7 +565,7 @@ export const FixtureManager: React.FC<Props> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             {/* Chọn Nội dung & Bảng */}
             <div>
               <label className="text-[11px] font-semibold text-slate-300 block mb-1">Nội dung & Bảng</label>
@@ -614,6 +622,17 @@ export const FixtureManager: React.FC<Props> = ({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-semibold text-slate-300 block mb-1">Mã trận (Tùy chọn)</label>
+              <input
+                type="text"
+                placeholder={`Để trống tự lấy: ${getAutoManualMatchCode() || 'Tự động'}`}
+                value={newMatchCode}
+                onChange={(e) => setNewMatchCode(e.target.value)}
+                className="w-full px-3 py-2 bg-[#0c1524] border border-[#1d3252] rounded-xl text-xs font-mono text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+              />
             </div>
 
             <div>
