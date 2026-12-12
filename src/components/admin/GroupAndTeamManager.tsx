@@ -26,16 +26,17 @@ export const GroupAndTeamManager: React.FC<Props> = ({ category }) => {
 
   // Thêm đội mới
   const [isAddingTeam, setIsAddingTeam] = useState(false);
-  const [teamName, setTeamName] = useState('');
   const [player1Name, setPlayer1Name] = useState('');
   const [player2Name, setPlayer2Name] = useState('');
-  const [clubName, setClubName] = useState('');
 
   // Sửa đội
-  const [editingTeam, setEditingTeam] = useState<Team | null>(null);
+  const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
+  const [editPlayers, setEditPlayers] = useState<
+    Array<{ id: string; fullName: string; club: string; phone: string }>
+  >([]);
 
   React.useEffect(() => {
-    if (!editingTeam) return;
+    if (!editingTeamId) return;
     const originalOverflow = document.body.style.overflow;
     const originalTouchAction = document.body.style.touchAction;
     document.body.style.overflow = 'hidden';
@@ -44,7 +45,7 @@ export const GroupAndTeamManager: React.FC<Props> = ({ category }) => {
       document.body.style.overflow = originalOverflow;
       document.body.style.touchAction = originalTouchAction;
     };
-  }, [editingTeam]);
+  }, [editingTeamId]);
 
   const activeGroup = category.groups.find((g) => g.id === activeGroupId) || category.groups[0];
 
@@ -84,42 +85,88 @@ export const GroupAndTeamManager: React.FC<Props> = ({ category }) => {
     }
   };
 
+  const formatTeamNameFromPlayers = (names: string[]): string => {
+    return names
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .join(' / ');
+  };
+
+  const openEditTeam = (team: Team) => {
+    setEditingTeamId(team.id);
+    setEditPlayers(
+      team.players.map((p) => ({
+        id: p.id,
+        fullName: p.fullName,
+        club: p.club || '',
+        phone: p.phone || '',
+      }))
+    );
+  };
+
+  const closeEditTeam = () => {
+    setEditingTeamId(null);
+    setEditPlayers([]);
+  };
+
   // Handler: Thêm đội vào bảng hiện tại
   const handleAddTeam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeGroup) return;
 
-    const p1 = new Player(`p1_${Date.now()}`, player1Name.trim(), clubName.trim());
+    const p1Name = player1Name.trim();
+    const p2Name = player2Name.trim();
+    if (!p1Name) return;
+
+    const now = Date.now();
+    const p1 = new Player(`p1_${now}`, p1Name, '');
     const players: Player[] = [p1];
-    if (player2Name.trim()) {
-      players.push(new Player(`p2_${Date.now()}`, player2Name.trim(), clubName.trim()));
+    if (p2Name) {
+      players.push(new Player(`p2_${now}`, p2Name, ''));
     }
 
-    const displayName = teamName.trim()
-      ? teamName.trim()
-      : player2Name.trim()
-      ? `${player1Name.trim()} / ${player2Name.trim()}`
-      : player1Name.trim();
-
-    const newTeam = new Team(`team_${Date.now()}`, displayName, players);
+    const displayName = formatTeamNameFromPlayers(players.map((p) => p.fullName));
+    const newTeam = new Team(`team_${now}`, displayName, players);
     activeGroup.addTeam(newTeam);
     await saveTournament(tournament);
 
     // Reset form
-    setTeamName('');
     setPlayer1Name('');
     setPlayer2Name('');
-    setClubName('');
     setIsAddingTeam(false);
   };
 
   // Handler: Sửa đội
   const handleSaveEditTeam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingTeam) return;
+    if (!editingTeamId || !activeGroup) return;
+
+    const targetTeam = activeGroup.findTeam(editingTeamId);
+    if (!targetTeam) return;
+
+    const updatedPlayers = editPlayers
+      .filter((p) => p.fullName.trim().length > 0)
+      .map((p) => new Player(p.id, p.fullName.trim(), p.club, p.phone));
+
+    if (updatedPlayers.length === 0) return;
+
+    const updatedTeamName = formatTeamNameFromPlayers(updatedPlayers.map((p) => p.fullName));
+    targetTeam.players = updatedPlayers;
+    targetTeam.name = updatedTeamName;
+
+    for (const match of category.getAllMatches()) {
+      if (match.teamA?.id === targetTeam.id) {
+        match.teamA.name = updatedTeamName;
+        match.teamA.players = updatedPlayers.map((p) => new Player(p.id, p.fullName, p.club, p.phone));
+      }
+      if (match.teamB?.id === targetTeam.id) {
+        match.teamB.name = updatedTeamName;
+        match.teamB.players = updatedPlayers.map((p) => new Player(p.id, p.fullName, p.club, p.phone));
+      }
+    }
 
     await saveTournament(tournament);
-    setEditingTeam(null);
+    closeEditTeam();
   };
 
   // Handler: Xóa đội khỏi bảng
@@ -322,32 +369,6 @@ export const GroupAndTeamManager: React.FC<Props> = ({ category }) => {
                     className="w-full px-3 py-2 bg-[#0c1524] border border-[#1d3252] rounded-xl text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
                   />
                 </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 block mb-1">
-                    Tên Đội / Cặp Đôi (Tùy chọn)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Để trống sẽ tự động lấy tên 2 VĐV"
-                    value={teamName}
-                    onChange={(e) => setTeamName(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#0c1524] border border-[#1d3252] rounded-xl text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-300 block mb-1">
-                    Câu Lạc Bộ / Đơn Vị
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="CLB Cầu Lông..."
-                    value={clubName}
-                    onChange={(e) => setClubName(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#0c1524] border border-[#1d3252] rounded-xl text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
-                  />
-                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
@@ -392,7 +413,7 @@ export const GroupAndTeamManager: React.FC<Props> = ({ category }) => {
                       {isAdmin && (
                         <div className="flex items-center gap-1 shrink-0">
                           <button
-                            onClick={() => setEditingTeam(team)}
+                            onClick={() => openEditTeam(team)}
                             className="p-1 text-slate-400 hover:text-cyan-300 hover:bg-[#101e33] rounded transition cursor-pointer"
                             title="Sửa đội"
                           >
@@ -435,10 +456,10 @@ export const GroupAndTeamManager: React.FC<Props> = ({ category }) => {
       )}
 
       {/* Modal chỉnh sửa đội */}
-      {editingTeam && (
+      {editingTeamId && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4 animate-fade-in overscroll-contain"
-          onClick={() => setEditingTeam(null)}
+          onClick={closeEditTeam}
         >
           <form
             onSubmit={handleSaveEditTeam}
@@ -449,50 +470,28 @@ export const GroupAndTeamManager: React.FC<Props> = ({ category }) => {
               <h4 className="font-bold text-sm text-white">Chỉnh Sửa Thông Tin Đội</h4>
               <button
                 type="button"
-                onClick={() => setEditingTeam(null)}
+                onClick={closeEditTeam}
                 className="text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div>
-              <label className="text-xs font-semibold text-slate-300 block mb-1">Tên Đội</label>
-              <input
-                type="text"
-                value={editingTeam.name}
-                onChange={(e) => {
-                  editingTeam.name = e.target.value;
-                  setEditingTeam(Team.fromJSON(editingTeam.toJSON()));
-                }}
-                className="w-full px-3 py-2 bg-[#070d19] border border-[#1d3252] rounded-xl text-xs text-white focus:border-cyan-400 focus:outline-none"
-                required
-              />
-            </div>
-
-            {editingTeam.players.map((player, pIdx) => (
-              <div key={player.id} className="p-3 bg-[#070d19] rounded-xl space-y-2 border border-[#16263f]">
+            {editPlayers.map((player, pIdx) => (
+              <div key={player.id || pIdx} className="p-3 bg-[#070d19] rounded-xl space-y-2 border border-[#16263f]">
                 <span className="text-[11px] font-bold text-cyan-300">Vận động viên {pIdx + 1}</span>
                 <input
                   type="text"
-                  placeholder="Họ tên"
+                  placeholder={`Họ tên VĐV ${pIdx + 1}`}
                   value={player.fullName}
                   onChange={(e) => {
-                    player.fullName = e.target.value;
-                    setEditingTeam(Team.fromJSON(editingTeam.toJSON()));
+                    const value = e.target.value;
+                    setEditPlayers((prev) =>
+                      prev.map((item, idx) => (idx === pIdx ? { ...item, fullName: value } : item))
+                    );
                   }}
                   className="w-full px-3 py-1.5 bg-[#0c1524] border border-[#1d3252] rounded-xl text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
-                  required
-                />
-                <input
-                  type="text"
-                  placeholder="CLB / Đơn vị"
-                  value={player.club}
-                  onChange={(e) => {
-                    player.club = e.target.value;
-                    setEditingTeam(Team.fromJSON(editingTeam.toJSON()));
-                  }}
-                  className="w-full px-3 py-1.5 bg-[#0c1524] border border-[#1d3252] rounded-xl text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+                  required={pIdx === 0}
                 />
               </div>
             ))}
@@ -500,7 +499,7 @@ export const GroupAndTeamManager: React.FC<Props> = ({ category }) => {
             <div className="flex justify-end gap-2 pt-2 border-t border-[#16263f]">
               <button
                 type="button"
-                onClick={() => setEditingTeam(null)}
+                onClick={closeEditTeam}
                 className="px-3 py-1.5 text-xs text-slate-400 hover:text-white hover:bg-[#121f33] rounded-xl transition cursor-pointer"
               >
                 Hủy
@@ -509,7 +508,7 @@ export const GroupAndTeamManager: React.FC<Props> = ({ category }) => {
                 type="submit"
                 className="px-4 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-black rounded-xl text-xs font-bold transition shadow cursor-pointer"
               >
-                Cập Nhật
+                Lưu
               </button>
             </div>
           </form>
