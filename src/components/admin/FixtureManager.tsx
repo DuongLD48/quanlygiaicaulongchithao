@@ -705,7 +705,7 @@ export const FixtureManager: React.FC<Props> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredMatches.map(({ match, category: itemCat, group, stageLabel }, index) => {
+          {filteredMatches.map(({ match, category: itemCat, group, stageLabel }) => {
             const isFinished = match.status === 'FINISHED';
             const isPlaying = match.status === 'PLAYING';
             const teamAWon = match.winnerId === match.teamA?.id;
@@ -805,9 +805,6 @@ export const FixtureManager: React.FC<Props> = ({
                 {/* Header Card */}
                 <div className="flex items-center justify-between pb-2.5 border-b border-[#16263f]">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="w-5 h-5 rounded-md bg-[#101e33] border border-[#1d3252] text-cyan-300 text-[10px] font-mono font-bold flex items-center justify-center shrink-0">
-                      {index + 1}
-                    </span>
                     <span className="font-mono text-[10px] font-black text-cyan-300 bg-[#101e33] border border-[#1d3252] px-2 py-0.5 rounded">
                       {match.matchCode}
                     </span>
