@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Category, Match, Team, Group } from '../../models';
+import { Category, Match, Team } from '../../models';
 import { useTournament } from '../../context/TournamentContext';
 import { ScoreModal } from '../admin/ScoreModal';
+import { getTeamGroupCode } from '../../utils/teamCode';
 import {
   Trophy,
   HelpCircle,
@@ -15,23 +16,6 @@ interface Props {
   category: Category;
   searchQuery?: string;
 }
-
-const getTeamGroupCode = (group: Group, team: Team | null, fallbackNum: number): string => {
-  if (!team) return `?${fallbackNum}`;
-  const groupChar = group.name.replace(/^bảng\s*/i, '').trim() || 'A';
-  const idx = group.teams.findIndex((t) => t.id === team.id);
-  if (idx !== -1) {
-    return `${groupChar}${idx + 1}`;
-  }
-  if (team.seed) {
-    return `${groupChar}${team.seed}`;
-  }
-  const matchCode = team.name.match(/^([A-Za-z]\d+)$/);
-  if (matchCode) {
-    return matchCode[1];
-  }
-  return `${groupChar}${fallbackNum}`;
-};
 
 const getAthleteDisplay = (team: Team | null): string => {
   if (!team) return 'Chờ xác định';

@@ -4,6 +4,11 @@ import { useTournament } from '../../context/TournamentContext';
 import { RoundRobinScheduler, KnockoutScheduler } from '../../engine';
 import { ScoreModal } from './ScoreModal';
 import {
+  formatTeamSelectLabel,
+  getTeamCodeInCategory,
+  getTeamGroupCode,
+} from '../../utils/teamCode';
+import {
   Shuffle,
   Clock,
   MapPin,
@@ -588,7 +593,7 @@ export const FixtureManager: React.FC<Props> = ({
                 <option value="" className="bg-[#0c1524]">-- Chọn Đội A --</option>
                 {manualGroup?.teams.map((t) => (
                   <option key={t.id} value={t.id} className="bg-[#0c1524]">
-                    {t.getFullSelectLabel ? t.getFullSelectLabel() : t.name}
+                    {formatTeamSelectLabel(t, { group: manualGroup })}
                   </option>
                 ))}
               </select>
@@ -605,7 +610,7 @@ export const FixtureManager: React.FC<Props> = ({
                 <option value="" className="bg-[#0c1524]">-- Chọn Đội B --</option>
                 {manualGroup?.teams.map((t) => (
                   <option key={t.id} value={t.id} className="bg-[#0c1524]">
-                    {t.getFullSelectLabel ? t.getFullSelectLabel() : t.name}
+                    {formatTeamSelectLabel(t, { group: manualGroup })}
                   </option>
                 ))}
               </select>
@@ -681,11 +686,91 @@ export const FixtureManager: React.FC<Props> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredMatches.map(({ match, stageLabel }, index) => {
+          {filteredMatches.map(({ match, category: itemCat, group, stageLabel }, index) => {
             const isFinished = match.status === 'FINISHED';
             const isPlaying = match.status === 'PLAYING';
             const teamAWon = match.winnerId === match.teamA?.id;
             const teamBWon = match.winnerId === match.teamB?.id;
+
+            const renderTeamRow = (side: 'A' | 'B') => {
+              const team = side === 'A' ? match.teamA : match.teamB;
+              const placeholder = side === 'A' ? match.placeholderA : match.placeholderB;
+              const won = side === 'A' ? teamAWon : teamBWon;
+              const fallbackNum = side === 'A' ? 1 : 2;
+              const teamCode = team
+                ? group
+                  ? getTeamGroupCode(group, team, fallbackNum)
+                  : getTeamCodeInCategory(itemCat, team)
+                : '';
+
+              return (
+                <div
+                  className={`flex items-center justify-between p-2 rounded-xl transition ${
+                    won ? 'bg-cyan-950/40 border border-cyan-500/30' : 'bg-[#091120]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                    {won && <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                    {teamCode && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-black shrink-0 ${
+                          won
+                            ? 'bg-cyan-400 text-black font-extrabold shadow-sm'
+                            : 'bg-[#091527] border border-[#173354] text-cyan-400 font-bold'
+                        }`}
+                      >
+                        {teamCode}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <div
+                        className={`text-xs truncate ${
+                          won ? 'font-black text-white' : 'font-semibold text-slate-300'
+                        }`}
+                      >
+                        {team?.getDisplayName() || (
+                          <span className="text-cyan-400 font-semibold italic">
+                            {placeholder || 'Chờ xác định'}
+                          </span>
+                        )}
+                      </div>
+                      {team?.players && team.players.length > 0 ? (
+                        <div className="text-[10px] text-slate-500 truncate flex items-center gap-1.5">
+                          <span>{team.players.map((p) => p.fullName).join(' • ')}</span>
+                          {placeholder && (
+                            <span className="text-[9px] px-1 rounded bg-[#101e33] text-cyan-300 border border-cyan-800/40 shrink-0 font-medium">
+                              {placeholder}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        !team &&
+                        placeholder && (
+                          <div className="text-[10px] text-slate-500 italic truncate">
+                            Vị trí: {placeholder}
+                          </div>
+                        )
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 font-mono font-black shrink-0">
+                    {match.scores.map((set, sIdx) => (
+                      <span
+                        key={sIdx}
+                        className={`w-6 h-6 flex items-center justify-center text-xs rounded-md ${
+                          match.rule.getSetWinner(set.teamA, set.teamB) === side
+                            ? 'bg-cyan-500 text-black font-extrabold'
+                            : 'bg-[#101e33] text-slate-400'
+                        }`}
+                      >
+                        {side === 'A' ? set.teamA : set.teamB}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            };
 
             return (
               <div
@@ -729,115 +814,8 @@ export const FixtureManager: React.FC<Props> = ({
 
                 {/* Score Board */}
                 <div className="py-3 space-y-2">
-                  {/* Đội A */}
-                  <div
-                    className={`flex items-center justify-between p-2 rounded-xl transition ${
-                      teamAWon ? 'bg-cyan-950/40 border border-cyan-500/30' : 'bg-[#091120]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 flex-1 min-w-0">
-                      {teamAWon && <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
-                      <div className="min-w-0">
-                        <div
-                          className={`text-xs truncate ${
-                            teamAWon ? 'font-black text-white' : 'font-semibold text-slate-300'
-                          }`}
-                        >
-                          {match.teamA?.getDisplayName() || (
-                            <span className="text-cyan-400 font-semibold italic">
-                              {match.placeholderA || 'Chờ xác định'}
-                            </span>
-                          )}
-                        </div>
-                        {match.teamA?.players && match.teamA.players.length > 0 ? (
-                          <div className="text-[10px] text-slate-500 truncate flex items-center gap-1.5">
-                            <span>{match.teamA.players.map((p) => p.fullName).join(' • ')}</span>
-                            {match.placeholderA && (
-                              <span className="text-[9px] px-1 rounded bg-[#101e33] text-cyan-300 border border-cyan-800/40 shrink-0 font-medium">
-                                {match.placeholderA}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          !match.teamA && match.placeholderA && (
-                            <div className="text-[10px] text-slate-500 italic truncate">
-                              Vị trí: {match.placeholderA}
-                            </div>
-                          )
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 font-mono font-black shrink-0">
-                      {match.scores.map((set, sIdx) => (
-                        <span
-                          key={sIdx}
-                          className={`w-6 h-6 flex items-center justify-center text-xs rounded-md ${
-                            match.rule.getSetWinner(set.teamA, set.teamB) === 'A'
-                              ? 'bg-cyan-500 text-black font-extrabold'
-                              : 'bg-[#101e33] text-slate-400'
-                          }`}
-                        >
-                          {set.teamA}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Đội B */}
-                  <div
-                    className={`flex items-center justify-between p-2 rounded-xl transition ${
-                      teamBWon ? 'bg-cyan-950/40 border border-cyan-500/30' : 'bg-[#091120]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 flex-1 min-w-0">
-                      {teamBWon && <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
-                      <div className="min-w-0">
-                        <div
-                          className={`text-xs truncate ${
-                            teamBWon ? 'font-black text-white' : 'font-semibold text-slate-300'
-                          }`}
-                        >
-                          {match.teamB?.getDisplayName() || (
-                            <span className="text-cyan-400 font-semibold italic">
-                              {match.placeholderB || 'Chờ xác định'}
-                            </span>
-                          )}
-                        </div>
-                        {match.teamB?.players && match.teamB.players.length > 0 ? (
-                          <div className="text-[10px] text-slate-500 truncate flex items-center gap-1.5">
-                            <span>{match.teamB.players.map((p) => p.fullName).join(' • ')}</span>
-                            {match.placeholderB && (
-                              <span className="text-[9px] px-1 rounded bg-[#101e33] text-cyan-300 border border-cyan-800/40 shrink-0 font-medium">
-                                {match.placeholderB}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          !match.teamB && match.placeholderB && (
-                            <div className="text-[10px] text-slate-500 italic truncate">
-                              Vị trí: {match.placeholderB}
-                            </div>
-                          )
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1 font-mono font-black shrink-0">
-                      {match.scores.map((set, sIdx) => (
-                        <span
-                          key={sIdx}
-                          className={`w-6 h-6 flex items-center justify-center text-xs rounded-md ${
-                            match.rule.getSetWinner(set.teamA, set.teamB) === 'B'
-                              ? 'bg-cyan-500 text-black font-extrabold'
-                              : 'bg-[#101e33] text-slate-400'
-                          }`}
-                        >
-                          {set.teamB}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
+                  {renderTeamRow('A')}
+                  {renderTeamRow('B')}
                 </div>
 
                 {/* Footer Card */}
@@ -968,7 +946,7 @@ export const FixtureManager: React.FC<Props> = ({
                       <option value="" className="bg-[#0c1524]">-- Chọn Đội A (hoặc để trống) --</option>
                       {allCatTeams.map((t) => (
                         <option key={t.id} value={t.id} className="bg-[#0c1524]">
-                          {t.getFullSelectLabel ? t.getFullSelectLabel() : t.name}
+                          {formatTeamSelectLabel(t, { category: matchCat })}
                         </option>
                       ))}
                     </select>
@@ -988,7 +966,7 @@ export const FixtureManager: React.FC<Props> = ({
                       <option value="" className="bg-[#0c1524]">-- Chọn Đội B (hoặc để trống) --</option>
                       {allCatTeams.map((t) => (
                         <option key={t.id} value={t.id} className="bg-[#0c1524]">
-                          {t.getFullSelectLabel ? t.getFullSelectLabel() : t.name}
+                          {formatTeamSelectLabel(t, { category: matchCat })}
                         </option>
                       ))}
                     </select>

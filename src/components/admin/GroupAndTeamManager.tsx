@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Category, Group, Team, Player } from '../../models';
 import { useTournament } from '../../context/TournamentContext';
+import { getTeamGroupCode } from '../../utils/teamCode';
 import { Plus, Users, Edit3, Trash2, Check, X, Shield, User } from 'lucide-react';
 
 interface Props {
@@ -403,9 +404,9 @@ export const GroupAndTeamManager: React.FC<Props> = ({ category }) => {
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-[#101e33] border border-[#1d3252] text-cyan-300 text-[11px] font-mono font-bold flex items-center justify-center shrink-0">
-                          {idx + 1}
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="px-2 py-0.5 rounded-md bg-[#101e33] border border-[#1d3252] text-cyan-300 text-[11px] font-mono font-black shrink-0">
+                          {getTeamGroupCode(activeGroup, team, idx + 1)}
                         </span>
                         <h4 className="font-bold text-white text-sm truncate">{team.name}</h4>
                       </div>
